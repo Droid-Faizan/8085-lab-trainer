@@ -119,6 +119,29 @@ HLT`;
 
     // 4. Test EVERY experiment (sample + 3 random challenges + altMethods)
     const allExps = getAllExperiments();
+    const deMorganExps = allExps.filter(({ exp }) => exp.id === "9.1" || exp.id === "9.2");
+    assert(
+      deMorganExps.length === 2 && deMorganExps[0].exp.title !== deMorganExps[1].exp.title,
+      "De Morgan's first and second laws are separate Level 9 experiments"
+    );
+    for (const { exp } of deMorganExps) {
+      const cpu = new CPU8085();
+      for (const [address, value] of Object.entries(exp.sampleInputs || {})) {
+        cpu.writeByte(parseInt(address, 16), value);
+      }
+      const asm = assembleProgram(exp.code, exp.startAddress);
+      assert(asm.ok, `[${exp.id}] De Morgan sample assembles`);
+      if (asm.ok) {
+        for (const chunk of asm.chunks) chunk.bytes.forEach((byte, i) => cpu.writeByte(chunk.addr + i, byte));
+        const run = cpu.run(asm.startAddress);
+        const lhsAddress = exp.id === "9.1" ? 0x8600 : 0x8602;
+        const rhsAddress = exp.id === "9.1" ? 0x8601 : 0x8603;
+        assert(
+          run.ok && cpu.readByte(lhsAddress) === cpu.readByte(rhsAddress),
+          `[${exp.id}] De Morgan sample produces equal left and right sides`
+        );
+      }
+    }
     for (const { exp } of allExps) {
       // Sample run
       const cpuSample = new CPU8085();
@@ -165,19 +188,19 @@ HLT`;
             for (const c of aAlt.chunks) c.bytes.forEach((b, i) => cpuAlt.writeByte(c.addr + i, b));
             const rAlt = cpuAlt.run(aAlt.startAddress);
             assert(rAlt.ok, `[${exp.id}] AltMethod #${mIdx + 1} runs cleanly (${rAlt.instructions} inst)`);
-            // Grade primary altMethods (except Desc sort 7.3 & Pack 9.2 which intentionally compute inverse operation)
-            if (exp.id !== "7.3" && exp.id !== "9.2") {
+            // Grade primary altMethods (except Desc sort 7.3 & Pack 9.3 which intentionally compute inverse operation)
+            if (exp.id !== "7.3" && exp.id !== "9.3") {
               const gAlt = exp.grade(cpuAlt, chAlt);
               assert(gAlt.passed, `[${exp.id}] AltMethod #${mIdx + 1} passes grader`);
             } else if (exp.id === "7.3") {
               const descOk = [0,1,2,3].every(i => cpuAlt.readByte(0x8001 + i) >= cpuAlt.readByte(0x8002 + i));
               assert(descOk, "[7.3] Descending bubble sort orders array descending");
-            } else if (exp.id === "9.2") {
+            } else if (exp.id === "9.3") {
               cpuAlt.resetCPU();
               cpuAlt.writeByte(0x8501, 0x07);
               cpuAlt.writeByte(0x8502, 0x04);
               cpuAlt.run(aAlt.startAddress);
-              assert(cpuAlt.readByte(0x8500) === 0x74, "[9.2] Pack nibbles 07H & 04H -> 74H");
+              assert(cpuAlt.readByte(0x8500) === 0x74, "[9.3] Pack nibbles 07H & 04H -> 74H");
             }
           }
         }

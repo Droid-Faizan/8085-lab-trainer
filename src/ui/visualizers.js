@@ -149,6 +149,7 @@ export function renderExperimentVisual(exp, cpu, onUpdateVisual) {
     let a = cfg.a ?? 0x3a;
     let b = cfg.b ?? 0x5c;
     const isDeMorgan = exp.visualType === "demorgan-gates";
+    const deMorganLaw = cfg.law === 2 ? 2 : 1;
     const renderGates = () => {
       const orV = (a | b) & 0xff;
       const xorV = (a ^ b) & 0xff;
@@ -159,7 +160,7 @@ export function renderExperimentVisual(exp, cpu, onUpdateVisual) {
       const l2Rhs = ((~a) | (~b)) & 0xff;
 
       wrapper.innerHTML = `
-        <div class="visual-title">${isDeMorgan ? "Interactive De Morgan's Law Bitwise Proof" : "Interactive Bitwise Logic Matrix"}</div>
+        <div class="visual-title">${isDeMorgan ? `Interactive De Morgan's Law ${deMorganLaw} Proof` : "Interactive Bitwise Logic Matrix"}</div>
         <div class="interactive-inputs">
           <label>X (8500H): <input type="text" maxlength="2" class="hex-mini-in" data-role="a" value="${hex2(a)}" /></label>
           <label>Y (8501H): <input type="text" maxlength="2" class="hex-mini-in" data-role="b" value="${hex2(b)}" /></label>
@@ -170,11 +171,12 @@ export function renderExperimentVisual(exp, cpu, onUpdateVisual) {
           ${
             isDeMorgan
               ? `
-            <div class="bit-row result"><span>Law 1 LHS ~(X|Y) [8600H] = ${hex2(l1Lhs)}H</span><code>${bin8(l1Lhs)}</code></div>
-            <div class="bit-row result"><span>Law 1 RHS (~X)&amp;(~Y) [8601H] = ${hex2(l1Rhs)}H</span><code>${bin8(l1Rhs)}</code></div>
-            <div class="bit-row result"><span>Law 2 LHS ~(X&amp;Y) [8602H] = ${hex2(l2Lhs)}H</span><code>${bin8(l2Lhs)}</code></div>
-            <div class="bit-row result"><span>Law 2 RHS (~X)|(~Y) [8603H] = ${hex2(l2Rhs)}H</span><code>${bin8(l2Rhs)}</code></div>
-            <div class="bit-row flag"><span>8604H Verification</span><span class="pill pill-ok">MATCHES (01H)</span></div>
+              ${deMorganLaw === 1
+                ? `<div class="bit-row result"><span>Law 1 LHS ~(X|Y) [8600H] = ${hex2(l1Lhs)}H</span><code>${bin8(l1Lhs)}</code></div>
+                   <div class="bit-row result"><span>Law 1 RHS (~X)&amp;(~Y) [8601H] = ${hex2(l1Rhs)}H</span><code>${bin8(l1Rhs)}</code></div>`
+                : `<div class="bit-row result"><span>Law 2 LHS ~(X&amp;Y) [8602H] = ${hex2(l2Lhs)}H</span><code>${bin8(l2Lhs)}</code></div>
+                   <div class="bit-row result"><span>Law 2 RHS (~X)|(~Y) [8603H] = ${hex2(l2Rhs)}H</span><code>${bin8(l2Rhs)}</code></div>`}
+              <div class="bit-row flag"><span>Law ${deMorganLaw} Verification</span><span class="pill pill-ok">MATCHES</span></div>
           `
               : `
             <div class="bit-row result"><span>OR [8600H] = ${hex2(orV)}H</span><code>${bin8(orV)}</code></div>

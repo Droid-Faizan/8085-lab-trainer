@@ -187,25 +187,24 @@ HLT`,
     id: 9,
     title: "Level 9: Exam Specials & Viva Challenges",
     sourceTag: "Lab Exam Prep",
-    summary: "High-yield practical exam questions: De Morgan's Laws, Unpack/Pack Byte, Complements, Set-Bit Counter, and Swap.",
+    summary: "High-yield practical exam questions, with each De Morgan's law as a separate exercise, plus Unpack/Pack Byte, Complements, Set-Bit Counter, and Swap.",
     experiments: [
       {
         id: "9.1",
         expCode: "EXP 9.1",
-        title: "Prove De Morgan's Laws Using 8085",
-        shortDesc: "Verify !(A + B) = !A · !B and !(A · B) = !A + !B for [8500H] & [8501H]. Store results in 8600H–8604H.",
+        title: "Prove De Morgan's First Law Using 8085",
+        shortDesc: "Verify !(A + B) = !A · !B for operands at [8500H] and [8501H]. Store both results at 8600H and 8601H.",
         plainExplain:
-          "Teachers love asking you to prove **De Morgan's Laws** on the 8085 because it tests `ORA`, `ANA`, `CMA`, and `CMP` together!\n• **Law 1**: `!(A OR B)` (`8600H`) must equal `(!A) AND (!B)` (`8601H`).\n• **Law 2**: `!(A AND B)` (`8602H`) must equal `(!A) OR (!B)` (`8603H`).\nThen compare LHS vs RHS for both laws; if both match, store `01H` in `8604H`!",
-        analogy: "Remember the rule: 'Break the line, change the sign!' Complementing an entire OR bar breaks into two inverted bars joined by AND (and vice-versa).",
+          "Prove the first **De Morgan's Law** with the 8085: complementing `A OR B` must give the same byte as complementing each operand and then ANDing them. The program calculates both sides independently so you can compare the results.",
+        analogy: "Break the OR bar and change it to AND: `NOT (A OR B)` becomes `(NOT A) AND (NOT B)`.",
         visualType: "demorgan-gates",
-        visualConfig: { a: 0x3a, b: 0x5c },
+        visualConfig: { a: 0x3a, b: 0x5c, law: 1 },
         flowchart: [
           "START",
           "Load A = [8500H] into B, and [8501H] into C",
-          "Law 1 LHS: ~(B | C) -> 8600H; RHS: (~B) & (~C) -> 8601H",
-          "Law 2 LHS: ~(B & C) -> 8602H; RHS: (~B) | (~C) -> 8603H",
-          "Compare LHS1 == RHS1 and LHS2 == RHS2",
-          "If both equal -> store 01H at 8604H, else 00H",
+          "First Law LHS: ~(B | C) -> 8600H",
+          "First Law RHS: (~B) & (~C) -> 8601H",
+          "Compare the two results",
           "STOP (HLT)",
         ],
         startAddress: 0x8000,
@@ -214,81 +213,50 @@ LDA 8500H    ; Load operand X into B
 MOV B, A
 LDA 8501H    ; Load operand Y into C
 MOV C, A
-; --- Law 1: ~(X | Y) == (~X) & (~Y) ---
+; First De Morgan's Law: ~(X | Y) == (~X) & (~Y)
 ORA B        ; A = X | Y
 CMA          ; A = ~(X | Y)
-STA 8600H    ; Store Law 1 LHS
-MOV D, A     ; Keep LHS1 in D
+STA 8600H    ; Store left side
 MOV A, B
 CMA          ; ~X
 MOV E, A
 MOV A, C
 CMA          ; ~Y
 ANA E        ; (~X) & (~Y)
-STA 8601H    ; Store Law 1 RHS
-CMP D        ; Does LHS1 == RHS1?
-JNZ FAIL
-; --- Law 2: ~(X & Y) == (~X) | (~Y) ---
-MOV A, C
-ANA B        ; X & Y
-CMA          ; ~(X & Y)
-STA 8602H    ; Store Law 2 LHS
-MOV D, A
-MOV A, B
-CMA          ; ~X
-MOV E, A
-MOV A, C
-CMA          ; ~Y
-ORA E        ; (~X) | (~Y)
-STA 8603H    ; Store Law 2 RHS
-CMP D        ; Does LHS2 == RHS2?
-JNZ FAIL
-MVI A, 01H   ; Both laws verified!
-STA 8604H
-HLT
-FAIL: MVI A, 00H
-STA 8604H
+STA 8601H    ; Store right side
 HLT`,
         sampleInputs: { "8500": 0x3a, "8501": 0x5c },
         sampleOutputs: [
-          { addr: "8600H / 8601H (Law 1)", val: "81H / 81H" },
-          { addr: "8602H / 8603H (Law 2)", val: "E7H / E7H" },
-          { addr: "8604H (Verified)", val: "01H" },
+          { addr: "8600H (NOT (A OR B))", val: "81H" },
+          { addr: "8601H ((NOT A) AND (NOT B))", val: "81H" },
         ],
         viva: [
           {
-            q: "Why does `CMA` invert all 8 bits instead of just flipping `00` to `01`?",
+            q: "Which 8085 operation combines the two complemented operands for the first De Morgan's Law?",
             options: [
-              "CMA computes the bitwise 1's complement of every bit D7..D0 simultaneously",
-              "CMA performs 2's complement",
-              "CMA clears the Zero flag",
+              "Use `ANA` after complementing each operand with `CMA`",
+              "Use `ORA` without complementing either operand",
+              "Use `CMP` to calculate the bitwise AND",
             ],
             answer: 0,
-            explain: "`CMA` flips each of the 8 bits (`0->1, 1->0`), proving De Morgan's Law across all 8 bit positions at once!",
+            explain: "The right side is `(!A) AND (!B)`, so complement each operand with `CMA`, then combine them with `ANA`.",
           },
         ],
         generateChallenge: () => {
           const x = randByte(0x12, 0xee);
           const y = randByte(0x12, 0xee);
           return {
-            label: `Verify De Morgan's Laws for [8500H]=${hex2(x)}H & [8501H]=${hex2(y)}H (8600H–8603H results, 8604H=01H).`,
+            label: `Verify the first De Morgan's Law for [8500H]=${hex2(x)}H and [8501H]=${hex2(y)}H.`,
             inputs: { "8500": x, "8501": y },
-            law1: (~(x | y)) & 0xff,
-            law2: (~(x & y)) & 0xff,
+            expected: (~(x | y)) & 0xff,
           };
         },
         grade: (cpu, ch) => {
-          const l1 = cpu.readByte(0x8600);
-          const r1 = cpu.readByte(0x8601);
-          const l2 = cpu.readByte(0x8602);
-          const r2 = cpu.readByte(0x8603);
-          const okFlag = cpu.readByte(0x8604);
+          const lhs = cpu.readByte(0x8600);
+          const rhs = cpu.readByte(0x8601);
           const checks = [
-            { name: "Law 1 LHS (8600H)", got: hex2(l1), want: hex2(ch.law1), ok: l1 === ch.law1 },
-            { name: "Law 1 RHS (8601H)", got: hex2(r1), want: hex2(ch.law1), ok: r1 === ch.law1 },
-            { name: "Law 2 LHS (8602H)", got: hex2(l2), want: hex2(ch.law2), ok: l2 === ch.law2 },
-            { name: "Law 2 RHS (8603H)", got: hex2(r2), want: hex2(ch.law2), ok: r2 === ch.law2 },
-            { name: "Verified Flag (8604H)", got: hex2(okFlag), want: "01", ok: okFlag === 0x01 },
+            { name: "First Law left side (8600H)", got: hex2(lhs), want: hex2(ch.expected), ok: lhs === ch.expected },
+            { name: "First Law right side (8601H)", got: hex2(rhs), want: hex2(ch.expected), ok: rhs === ch.expected },
           ];
           return { passed: checks.every((x) => x.ok), checks };
         },
@@ -296,6 +264,78 @@ HLT`,
       {
         id: "9.2",
         expCode: "EXP 9.2",
+        title: "Prove De Morgan's Second Law Using 8085",
+        shortDesc: "Verify !(A · B) = !A + !B for operands at [8500H] and [8501H]. Store both results at 8602H and 8603H.",
+        plainExplain:
+          "Prove the second **De Morgan's Law** with the 8085: complementing `A AND B` must give the same byte as complementing each operand and then ORing them. The program calculates both sides independently so you can compare the results.",
+        analogy: "Break the AND bar and change it to OR: `NOT (A AND B)` becomes `(NOT A) OR (NOT B)`.",
+        visualType: "demorgan-gates",
+        visualConfig: { a: 0x3a, b: 0x5c, law: 2 },
+        flowchart: [
+          "START",
+          "Load A = [8500H] into B, and [8501H] into C",
+          "Second Law LHS: ~(B & C) -> 8602H",
+          "Second Law RHS: (~B) | (~C) -> 8603H",
+          "STOP (HLT)",
+        ],
+        startAddress: 0x8000,
+        code: `ORG 8000H
+LDA 8500H    ; Load operand X into B
+MOV B, A
+LDA 8501H    ; Load operand Y into C
+MOV C, A
+; Second De Morgan's Law: ~(X & Y) == (~X) | (~Y)
+MOV A, B
+ANA C        ; A = X & Y
+CMA          ; A = ~(X & Y)
+STA 8602H    ; Store left side
+MOV A, B
+CMA          ; ~X
+MOV D, A
+MOV A, C
+CMA          ; ~Y
+ORA D        ; (~X) | (~Y)
+STA 8603H    ; Store right side
+HLT`,
+        sampleInputs: { "8500": 0x3a, "8501": 0x5c },
+        sampleOutputs: [
+          { addr: "8602H (NOT (A AND B))", val: "E7H" },
+          { addr: "8603H ((NOT A) OR (NOT B))", val: "E7H" },
+        ],
+        viva: [
+          {
+            q: "Which 8085 operation combines the two complemented operands for the second De Morgan's Law?",
+            options: [
+              "Use `ORA` after complementing each operand with `CMA`",
+              "Use `ANA` without complementing either operand",
+              "Use `CMP` to calculate the bitwise OR",
+            ],
+            answer: 0,
+            explain: "The right side is `(!A) OR (!B)`, so complement each operand with `CMA`, then combine them with `ORA`.",
+          },
+        ],
+        generateChallenge: () => {
+          const x = randByte(0x12, 0xee);
+          const y = randByte(0x12, 0xee);
+          return {
+            label: `Verify the second De Morgan's Law for [8500H]=${hex2(x)}H and [8501H]=${hex2(y)}H.`,
+            inputs: { "8500": x, "8501": y },
+            expected: (~(x & y)) & 0xff,
+          };
+        },
+        grade: (cpu, ch) => {
+          const lhs = cpu.readByte(0x8602);
+          const rhs = cpu.readByte(0x8603);
+          const checks = [
+            { name: "Second Law left side (8602H)", got: hex2(lhs), want: hex2(ch.expected), ok: lhs === ch.expected },
+            { name: "Second Law right side (8603H)", got: hex2(rhs), want: hex2(ch.expected), ok: rhs === ch.expected },
+          ];
+          return { passed: checks.every((x) => x.ok), checks };
+        },
+      },
+      {
+        id: "9.3",
+        expCode: "EXP 9.3",
         title: "Unpack a Packed 8-Bit / BCD Number",
         shortDesc: "Split byte at 8500H (e.g. 58H) into Upper Nibble (05H at 8501H) and Lower Nibble (08H at 8502H).",
         plainExplain:
@@ -389,8 +429,8 @@ HLT`,
         },
       },
       {
-        id: "9.3",
-        expCode: "EXP 9.3",
+        id: "9.4",
+        expCode: "EXP 9.4",
         title: "1's & 2's Complement of an 8-Bit Number",
         shortDesc: "Teacher Check: Find 1's complement (8501H) and 2's complement (8502H) of [8500H].",
         plainExplain:
@@ -447,8 +487,8 @@ HLT`,
         },
       },
       {
-        id: "9.4",
-        expCode: "EXP 9.4",
+        id: "9.5",
+        expCode: "EXP 9.5",
         title: "Count Number of 1s (Set Bits) in a Byte",
         shortDesc: "Teacher Check: Count how many '1' bits exist in [8500H] and store count (00–08) at 8501H.",
         plainExplain:
@@ -510,8 +550,8 @@ HLT`,
         },
       },
       {
-        id: "9.5",
-        expCode: "EXP 9.5",
+        id: "9.6",
+        expCode: "EXP 9.6",
         title: "Swap Two Memory Locations (8500H ↔ 8501H)",
         shortDesc: "Teacher Check: Exchange the contents of 8500H and 8501H in-place.",
         plainExplain:

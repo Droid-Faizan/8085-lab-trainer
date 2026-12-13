@@ -1,6 +1,6 @@
 /**
  * Guided Experiments & Level-by-Level Exam Prep View
- * - Open access to all 9 levels & 22 sublevels (zero forced progression)
+ * - Open access to all 9 levels and experiments (zero forced progression)
  * - 3 tabs per experiment:
  *   1. Understand & Visualize (plain English, visual widget, SVG flowchart, PDF-style Program & I/O tables)
  *   2. Guided Walkthrough (launches step-by-step coaching right on the SDA-8085-STA kit)

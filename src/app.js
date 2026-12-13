@@ -11,12 +11,37 @@ import { KitView } from "./ui/kitView.js";
 import { LabsView } from "./ui/labsView.js";
 import { getExperimentById } from "./data/experiments.js";
 
-const STORAGE_KEY = "sda8085_lab_trainer_v1";
+const STORAGE_KEY = "sda8085_lab_trainer_v2";
+const LEGACY_STORAGE_KEY = "sda8085_lab_trainer_v1";
+
+function remapLegacyExperimentId(id) {
+  const match = /^9\.(\d+)$/.exec(id || "");
+  if (!match) return id;
+  const number = Number(match[1]);
+  return number >= 2 ? `9.${number + 1}` : id;
+}
 
 function loadPersistedState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current) return JSON.parse(current);
+
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!legacy) return {};
+    const state = JSON.parse(legacy);
+    const migrated = {
+      ...state,
+      selectedExpId: remapLegacyExperimentId(state.selectedExpId),
+      completed: Object.fromEntries(
+        Object.entries(state.completed || {}).map(([id, completed]) => [remapLegacyExperimentId(id), completed])
+      ),
+    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    } catch {
+      // Keep the migrated state available in memory if storage is unavailable.
+    }
+    return migrated;
   } catch {
     return {};
   }
