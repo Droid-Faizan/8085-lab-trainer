@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8085 Virtual Lab Studio (SDA-8085-STA) — Practice Microprocessor Lab at Home</title>
+  <meta name="description" content="Practice 8085 microprocessor lab experiments at home on an authentic SDA-8085-STA trainer kit simulator with guided walkthroughs, visual diagrams, viva prep, and automated exam grading." />
+  <meta property="og:title" content="8085 Virtual Lab Studio (SDA-8085-STA)" />
+  <meta property="og:description" content="Authentic 8085 microprocessor kit simulator, visual lab manual, and level-by-level exam preparation." />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#090d16" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d16'/%3E%3Crect x='12' y='12' width='40' height='40' rx='8' fill='%23111827' stroke='%2322d3ee' stroke-width='2.5'/%3E%3Ctext x='32' y='37' font-family='monospace' font-weight='800' font-size='15' fill='%23a3e635' text-anchor='middle'%3E8085%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <link rel="stylesheet" href="./css/labs.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="brand-chip">8085</div>
+        <div class="brand-text">
+          <div class="brand-title">8085 Lab Studio <span class="brand-badge">SDA-8085-STA</span></div>
+          <div class="brand-subtitle">Virtual Microprocessor Kit &amp; Exam Prep</div>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary Workspace">
+        <button type="button" class="nav-btn active" data-nav-ws="kit">
+          <span class="nav-dot"></span>Trainer Kit
+        </button>
+        <button type="button" class="nav-btn" data-nav-ws="labs">
+          <span class="nav-dot"></span>Experiments &amp; Tests
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn-icon" id="toggle-theme-btn" title="Switch Dark / Light Theme" aria-label="Toggle color theme">
+          <span id="theme-icon">☀️</span>
+        </button>
+        <button type="button" class="btn-soft" id="open-ref-btn">
+          <span class="hide-xs">8085 </span>Instructions
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <section id="view-kit" aria-label="8085 Trainer Kit Simulator"></section>
+    <section id="view-labs" aria-label="Guided Experiments and Exam Tests" hidden></section>
+  </main>
+
+  <div id="ref-modal-root"></div>
+
+  <footer class="app-footer">
+    <span>8085 Lab Studio · Authentic SDA-8085-STA Workflow · All 246 Opcodes &amp; 8255 PPI</span>
+  </footer>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>

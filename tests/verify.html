@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>8085 Core & Curriculum Verification Runner</title>
+  <style>
+    body { font-family: ui-monospace, monospace; background: #0f172a; color: #e2e8f0; padding: 24px; }
+    .pass { color: #34d399; }
+    .fail { color: #f87171; font-weight: bold; }
+    pre { background: #1e293b; padding: 16px; border-radius: 8px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h1>8085 Engine & All 9 Levels Verification</h1>
+  <div id="summary">Running...</div>
+  <pre id="log"></pre>
+
+  <script type="module">
+    import { CPU8085 } from "../src/core/cpu8085.js";
+    import { assembleInstruction, assembleProgram, disassembleAt, hex2, hex4 } from "../src/core/assembler8085.js";
+    import { KitController, KIT_MODES } from "../src/core/kitController.js";
+    import { LEVELS, getAllExperiments } from "../src/data/experiments.js";
+
+    const logs = [];
+    let failures = 0;
+    let totalChecks = 0;
+
+    function assert(cond, msg) {
+      totalChecks++;
+      if (cond) {
+        logs.push(`PASS: ${msg}`);
+      } else {
+        failures++;
+        logs.push(`FAIL: ${msg}`);
+      }
+    }
+
+    // 1. Test round-trip of all valid 8085 opcodes (except undocumented NOP slots)
+    const undocumented = new Set([0x08, 0x10, 0x18, 0x28, 0x38, 0xcb, 0xd9, 0xdd, 0xed, 0xfd]);
+    const dummyMem = new Uint8Array(65536);
+    let opcodeCount = 0;
+    for (let op = 0; op < 256; op++) {
+      if (undocumented.has(op)) continue;
+      opcodeCount++;
+      dummyMem[0x8000] = op;
+      dummyMem[0x8001] = 0x34;
+      dummyMem[0x8002] = 0x12;
+      const dis = disassembleAt(dummyMem, 0x8000);
+      const asm = assembleInstruction(dis.text);
+      const match = !asm.error && asm.bytes.length === dis.length && asm.bytes.every((b, idx) => b === dummyMem[0x8000 + idx]);
+      if (!match) {
+        failures++;
+        logs.push(`FAIL: Opcode 0x${hex2(op)} dis="${dis.text}" re-asm=${JSON.stringify(asm)}`);
+      } else {
+        totalChecks++;
+      }
+    }
+    logs.push(`PASS: Checked ${opcodeCount} documented 8085 opcodes round-trip disassemble -> assemble.`);
+
+    // 2. Test DAA, flags, stack, PUSH/POP PSW, CALL/RET
+    {
+      const cpu = new CPU8085();
+      const prog = `ORG 8000H
+MVI A, 59H
+ADI 48H
+DAA
+STA 8500H
+MVI A, 00H
+ADC A
+STA 8501H
+HLT`;
+      const res = assembleProgram(prog);
+      assert(res.ok, "DAA test program assembles cleanly");
+      for (const ch of res.chunks) {
+        ch.bytes.forEach((b, i) => cpu.writeByte(ch.addr + i, b));
+      }
+      const run = cpu.run(res.startAddress);
+      assert(run.ok && cpu.readByte(0x8500) === 0x07 && cpu.readByte(0x8501) === 0x01, "DAA 59 + 48 = 107 (07H with CY=1)");
+    }
+
+    // 3. Test KitController exact SDA-8085-STA workflow (RESET -> A -> M -> G -> X)
+    {
+      const cpu = new CPU8085();
+      const kit = new KitController(cpu);
+      assert(kit.getDisplayLines().line1 === "SDA-8085-STA", "Kit boots to SDA-8085-STA");
+      // Enter M mode at 8200H and write 25H, then 35H at 8201H
+      "M8200".split("").forEach((c) => kit.handleCommand(c));
+      kit.handleCommand("NEXT");
+      "25".split("").forEach((c) => kit.handleCommand(c));
+      kit.handleCommand("NEXT");
+      "35".split("").forEach((c) => kit.handleCommand(c));
+      kit.handleCommand("NEXT");
+      kit.handleCommand("ESC");
+      assert(cpu.readByte(0x8200) === 0x25 && cpu.readByte(0x8201) === 0x35, "Kit M mode stores sequential bytes");
+
+      // Enter A mode at 8000H and enter LDA 8200, MOV B,A, LDA 8201, ADD B, STA 8500, HLT
+      "A8000".split("").forEach((c) => kit.handleCommand(c));
+      kit.handleCommand("NEXT");
+      const lines = ["LDA 8200", "MOV B, A", "LDA 8201", "ADD B", "STA 8500", "HLT"];
+      for (const line of lines) {
+        for (const ch of line) kit.handleCommand(ch);
+        kit.handleCommand("ENTER");
+        assert(kit.mode === KIT_MODES.ASM_OPCODE, `Kit shows opcode after entering "${line}"`);
+        kit.handleCommand("ENTER");
+      }
+      kit.handleCommand("ESC");
+      // Execute with G 8000 ENTER
+      "G8000".split("").forEach((c) => kit.handleCommand(c));
+      kit.handleCommand("ENTER");
+      assert(kit.mode === KIT_MODES.IDLE && cpu.readByte(0x8500) === 0x5a, "Kit G mode executes assembled program (25H+35H=5AH)");
+
+      // Check X register mode
+      kit.handleCommand("X");
+      kit.handleCommand("A");
+      assert(kit.getDisplayLines().line1.includes("REG A = 5A"), "Kit X mode shows Register A = 5A");
+      kit.handleCommand("NEXT");
+      assert(kit.getDisplayLines().line1.includes("REG B = 25"), "Kit X NEXT steps to Register B = 25");
+    }
+
+    // 4. Test EVERY experiment (sample + 3 random challenges + altMethods)
+    const allExps = getAllExperiments();
+    for (const { exp } of allExps) {
+      // Sample run
+      const cpuSample = new CPU8085();
+      if (exp.sampleInputs) {
+        for (const [k, v] of Object.entries(exp.sampleInputs)) {
+          if (k === "analogVolts") cpuSample.ppi.setAnalogVoltage(v);
+          else cpuSample.writeByte(parseInt(k, 16), v);
+        }
+      }
+      const asm = assembleProgram(exp.code, exp.startAddress);
+      assert(asm.ok, `[${exp.id}] Primary code assembles cleanly (${asm.totalBytes} bytes)`);
+      if (asm.ok) {
+        for (const c of asm.chunks) c.bytes.forEach((b, i) => cpuSample.writeByte(c.addr + i, b));
+        const runRes = cpuSample.run(asm.startAddress);
+        assert(runRes.ok, `[${exp.id}] Primary code halts cleanly (${runRes.instructions} inst)`);
+      }
+
+      // 3 Challenge runs
+      for (let t = 1; t <= 3; t++) {
+        const cpu = new CPU8085();
+        const ch = exp.generateChallenge(cpu);
+        for (const [k, v] of Object.entries(ch.inputs || {})) {
+          cpu.writeByte(parseInt(k, 16), v);
+        }
+        const a2 = assembleProgram(exp.code, exp.startAddress);
+        for (const c of a2.chunks) c.bytes.forEach((b, i) => cpu.writeByte(c.addr + i, b));
+        const run2 = cpu.run(a2.startAddress);
+        const graded = exp.grade(cpu, ch);
+        assert(run2.ok && graded.passed, `[${exp.id}] Challenge #${t} passes grader (${JSON.stringify(graded.checks)})`);
+      }
+
+      // Alt methods check
+      if (exp.altMethods) {
+        for (let mIdx = 0; mIdx < exp.altMethods.length; mIdx++) {
+          const alt = exp.altMethods[mIdx];
+          const cpuAlt = new CPU8085();
+          const chAlt = exp.generateChallenge(cpuAlt);
+          for (const [k, v] of Object.entries(chAlt.inputs || {})) {
+            cpuAlt.writeByte(parseInt(k, 16), v);
+          }
+          const aAlt = assembleProgram(alt.code, exp.startAddress);
+          assert(aAlt.ok, `[${exp.id}] AltMethod #${mIdx + 1} (${alt.label}) assembles cleanly`);
+          if (aAlt.ok) {
+            for (const c of aAlt.chunks) c.bytes.forEach((b, i) => cpuAlt.writeByte(c.addr + i, b));
+            const rAlt = cpuAlt.run(aAlt.startAddress);
+            assert(rAlt.ok, `[${exp.id}] AltMethod #${mIdx + 1} runs cleanly (${rAlt.instructions} inst)`);
+            // Grade primary altMethods (except Desc sort 7.3 & Pack 9.2 which intentionally compute inverse operation)
+            if (exp.id !== "7.3" && exp.id !== "9.2") {
+              const gAlt = exp.grade(cpuAlt, chAlt);
+              assert(gAlt.passed, `[${exp.id}] AltMethod #${mIdx + 1} passes grader`);
+            } else if (exp.id === "7.3") {
+              const descOk = [0,1,2,3].every(i => cpuAlt.readByte(0x8001 + i) >= cpuAlt.readByte(0x8002 + i));
+              assert(descOk, "[7.3] Descending bubble sort orders array descending");
+            } else if (exp.id === "9.2") {
+              cpuAlt.resetCPU();
+              cpuAlt.writeByte(0x8501, 0x07);
+              cpuAlt.writeByte(0x8502, 0x04);
+              cpuAlt.run(aAlt.startAddress);
+              assert(cpuAlt.readByte(0x8500) === 0x74, "[9.2] Pack nibbles 07H & 04H -> 74H");
+            }
+          }
+        }
+      }
+    }
+
+    const summaryEl = document.getElementById("summary");
+    summaryEl.className = failures === 0 ? "pass" : "fail";
+    summaryEl.textContent = failures === 0
+      ? `ALL VERIFIED: ${totalChecks} checks passed, 0 failures across ${allExps.length} experiments!`
+      : `FAILED: ${failures} failures out of ${totalChecks} checks.`;
+    window.__VERIFY_RESULT__ = { totalChecks, failures, experimentsCount: allExps.length };
+    document.getElementById("log").textContent = logs.join("\n");
+  </script>
+</body>
+</html>
