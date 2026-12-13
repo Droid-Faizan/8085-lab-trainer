@@ -1,6 +1,6 @@
 # 8085 Virtual Lab Trainer (SDA-8085-STA)
 
-Practice Intel 8085 microprocessor lab experiments at home on an authentic **SDA-8085-STA** trainer kit simulator—complete with the exact `RESET`, `A` (Assembler), `M` (Memory), `X` (Register), `G` (Execute) workflow, dedicated hardware keypad, level-by-level curriculum (Aliah University `ECEUGPC14` Assignments 1–8 + Level 9 Exam Specials), visualizers, and automated exam grading.
+Practice Intel 8085 microprocessor lab experiments at home on an authentic **SDA-8085-STA** trainer kit simulator—complete with the exact `RESET`, `A` (Assembler), `M` (Memory), `X` (Register), `G` (Execute) workflow, dedicated hardware keypad, level-by-level curriculum (Aliah University `ECEUGPC14` Assignments 1–8 + Level 9 Exam Specials), separate exercises for each De Morgan law, visualizers, and automated exam grading.
 
 ## Local Development
 
