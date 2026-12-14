@@ -1,4 +1,4 @@
-import { hex2, hex4, randByte, randBcdByte } from "./expHelpers.js";
+import { hex2, hex4, randByte, randBcdByte } from "./experimentHelpers.js";
 
 export const LEVELS_8_9 = [
   {

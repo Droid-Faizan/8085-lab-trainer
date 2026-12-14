@@ -1,21 +1,42 @@
-# 8085 Virtual Lab Trainer (SDA-8085-STA)
+# 8085 Lab Trainer
 
-Practice Intel 8085 microprocessor lab experiments at home on an authentic **SDA-8085-STA** trainer kit simulator—complete with the exact `RESET`, `A` (Assembler), `M` (Memory), `X` (Register), `G` (Execute) workflow, dedicated hardware keypad, level-by-level curriculum (Aliah University `ECEUGPC14` Assignments 1–8 + Level 9 Exam Specials), separate exercises for each De Morgan law, visualizers, and automated exam grading.
+A browser-based Intel 8085 trainer-kit simulator and guided lab curriculum. Practice the SDA-8085-STA keypad workflow, write and run assembly programs, explore guided experiments, and check your work with generated challenges.
 
-## Local Development
+## Features
 
-Zero external build tools or npm packages are required. Serve the static folder using Python:
+- Simulated SDA-8085-STA controls and `RESET`, `A` (Assembler), `M` (Memory), `X` (Register), and `G` (Execute) modes.
+- 8085 assembler, disassembler, CPU, and 8255 PPI simulation.
+- Guided experiments across nine levels, with code examples, visualizations, and challenge grading.
+- A built-in verification page for the processor, kit workflow, and experiment curriculum.
+- Dark and light themes; no build step or package installation required.
+
+## Run locally
+
+You'll need Python 3 or another local static-file server. From the repository root, run:
 
 ```bash
-cd 8085-lab-trainer
 python -m http.server 8080
 ```
 
-Then open `http://localhost:8080` (and `http://localhost:8080/tests/verify.html` to run the full 246-opcode + curriculum test suite).
+Open [http://localhost:8080](http://localhost:8080) in a modern browser. To run the verification suite, open [http://localhost:8080/tests/verify.html](http://localhost:8080/tests/verify.html); the results appear on the page.
 
-## Deploying to Vercel
+## Project layout
 
-This project is structured as a zero-config static ES-module web app with `vercel.json`:
+```text
+css/                 Application styles
+src/
+  core/              8085 CPU, assembler, and trainer-kit controller
+  data/              Experiment curriculum and shared helpers
+  ui/                Kit, lab, and visualization views
+tests/               Browser-based verification runner
+index.html           Application entry point
+vercel.json          Static deployment configuration
+```
 
-1. Push the `8085-lab-trainer` folder (or parent repo with **Root Directory** set to `8085-lab-trainer`) to GitHub/GitLab/Bitbucket and import it in [Vercel](https://vercel.com/new) with **Framework Preset: Other** and empty Build Command / Output Directory `.`
-2. Or deploy directly using the Vercel CLI: `vercel --prod` inside `8085-lab-trainer`.
+## Deploy
+
+The app is static and can be hosted by any web server that serves ES modules with the correct JavaScript content type. For Vercel, import this repository with **Framework Preset: Other**, leave the build command empty, and use `.` as the output directory. You can also deploy with the Vercel CLI from the repository root:
+
+```bash
+vercel --prod
+```
